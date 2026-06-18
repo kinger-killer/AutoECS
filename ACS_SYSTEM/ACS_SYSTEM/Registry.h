@@ -1,70 +1,212 @@
 #pragma once
-#include <vector>
-#include <string>
-#include <unordered_map>
-#include <typeindex>
+
+#include <cassert>
 #include <memory>
+#include <typeindex>
+#include <unordered_map>
+#include <utility>
 
 #include "EntityManager.h"
-#include "StorageComponent.h"
+#include "ComponentStorage.h"
 
 namespace ECS
 {
-	class Registry
-	{
-	private:
-		std::unordered_map<std::type_index, std::unique_ptr<ISparseSet>> storages;
-		EntityManager Manager;
-		
-	public:
-		Entity Create()
-		{
-			return Manager.Create();
-		}
+    /*
+        Registry is the main ECS access point.
 
-		void Destroy(Entity ID)
-		{	
-			for (auto& pair : storages)
-			{
-				pair.second->remove(ID);
-			}
-			Manager.destroy(ID);
-		}
+        Responsibilities:
+        - create and destroy entities;
+        - create component storages when needed;
+        - add, get, check and remove components;
+        - remove all components of an entity when it is destroyed.
 
-		template <typename T>
-		void Add(Entity ID, const T& Value )
-		{
-			auto key = storages.find(typeid(T));
-			if (key == storages.end())
-			{
-				AddComponent<T>();
-				key = storages.find(typeid(T));
-			}
-			SparseSet<T>& component = static_cast<SparseSet<T>&>(*key->second.get());
-			component.add(ID, Value);
-		}
+        EntityManager only knows whether an entity exists.
+        Component data is stored separately inside SparseSet<T> storages.
+    */
+    class Registry
+    {
+    private:
+        // One storage per component type.
+        // Example:
+        //   Position -> SparseSet<Position>
+        //   Velocity -> SparseSet<Velocity>
+        std::unordered_map<std::type_index, std::unique_ptr<ISparseSet>> storages_;
 
-		template<typename T>
-		void AddComponent()
-		{
-			storages[typeid(T)] = std::make_unique<SparseSet<T>>();
-		}
+        // Owns entity IDs and tracks whether entities are alive.
+        EntityManager entityManager_;
 
-		template <typename T>
-		SparseSet<T>& get()
-		{
-			auto key = storages.find(typeid(T));
-			assert(key != storages.end(), "there are no component data");
-			return static_cast<SparseSet<T>&>(*storages[typeid(T)].get());
-		}
+    private:
+        /*
+            Returns storage for component type T.
 
-		template <typename T>
-		T& get(Entity ID)
-		{
-			auto key = storages.find(typeid(T));
-			assert(key != storages.end(), "there are no component data");
-			SparseSet<T>& Storage = static_cast<SparseSet<T>&>(*storages[typeid(T)].get());
-			return Storage.get(ID);
-		}
-	};
+            If storage does not exist yet, it is created automatically.
+            This allows Add<T>() to work without manually registering component types.
+        */
+        template <typename T>
+        SparseSet<T>& GetStorage()
+        {
+            const std::type_index type = std::type_index(typeid(T));
+
+            auto it = storages_.find(type);
+
+            if (it == storages_.end())
+            {
+                it = storages_
+                    .emplace(type, std::make_unique<SparseSet<T>>())
+                    .first;
+            }
+
+            return static_cast<SparseSet<T>&>(*it->second);
+        }
+
+        /*
+            Returns storage for component type T.
+
+            Const/read-only version.
+            Unlike non-const GetStorage(), this function does not create storage.
+            If storage is missing, that means component T was never added.
+        */
+        template <typename T>
+        const SparseSet<T>& GetStorage() const
+        {
+            const std::type_index type = std::type_index(typeid(T));
+
+            auto it = storages_.find(type);
+
+            assert(it != storages_.end() && "Component storage does not exist");
+
+            return static_cast<const SparseSet<T>&>(*it->second);
+        }
+
+    public:
+        // Creates a new entity and returns its ID.
+        Entity Create()
+        {
+            return entityManager_.Create();
+        }
+
+        /*
+            Destroys an entity.
+
+            Important:
+            Before freeing the entity ID, Registry removes this entity
+            from every existing component storage.
+
+            Otherwise, when the same ID is reused later, the new entity could
+            accidentally inherit old components.
+        */
+        void Destroy(Entity id)
+        {
+            assert(entityManager_.IsAlive(id) && "Cannot destroy dead or invalid entity");
+
+            for (auto& it : storages_)
+            {
+                it.second->remove(id);
+            }
+
+            entityManager_.Destroy(id);
+        }
+
+        // Returns true if the entity currently exists.
+        bool IsAlive(Entity id) const
+        {
+            return entityManager_.IsAlive(id);
+        }
+
+        /*
+            Adds or replaces component T for entity id.
+
+            Args are forwarded to SparseSet<T>::emplace().
+            Example:
+
+                registry.Add<Position>(entity, 10.f, 20.f);
+        */
+        template <typename T, typename... Args>
+        void Add(Entity id, Args&&... args)
+        {
+            assert(entityManager_.IsAlive(id) && "Cannot add component to dead or invalid entity");
+
+            SparseSet<T>& storage = GetStorage<T>();
+            storage.emplace(id, std::forward<Args>(args)...);
+        }
+
+        // Returns true if entity owns component T.
+        template <typename T>
+        bool Has(Entity id) const
+        {
+            if (!entityManager_.IsAlive(id))
+            {
+                return false;
+            }
+
+            const std::type_index type = std::type_index(typeid(T));
+            auto it = storages_.find(type);
+
+            if (it == storages_.end())
+            {
+                return false;
+            }
+
+            const auto& storage = static_cast<const SparseSet<T>&>(*it->second);
+            return storage.has(id);
+        }
+
+        // Returns mutable component T owned by entity id.
+        template <typename T>
+        T& Get(Entity id)
+        {
+            assert(entityManager_.IsAlive(id) && "Cannot get component from dead or invalid entity");
+
+            SparseSet<T>& storage = GetStorage<T>();
+            return storage.get(id);
+        }
+
+        // Returns read-only component T owned by entity id.
+        template <typename T>
+        const T& Get(Entity id) const
+        {
+            assert(entityManager_.IsAlive(id) && "Cannot get component from dead or invalid entity");
+
+            const SparseSet<T>& storage = GetStorage<T>();
+            return storage.get(id);
+        }
+
+        // Removes component T from entity id. Does nothing if the component is missing.
+        template <typename T>
+        void Remove(Entity id)
+        {
+            assert(entityManager_.IsAlive(id) && "Cannot remove component from dead or invalid entity");
+
+            const std::type_index type = std::type_index(typeid(T));
+            auto it = storages_.find(type);
+
+            if (it == storages_.end())
+            {
+                return;
+            }
+
+            auto& storage = static_cast<SparseSet<T>&>(*it->second);
+            storage.remove(id);
+        }
+
+        /*
+            Returns the whole storage for component type T.
+
+            Useful for systems that need to iterate over all components of one type:
+
+                auto& positions = registry.Storage<Position>();
+        */
+        template <typename T>
+        SparseSet<T>& Storage()
+        {
+            return GetStorage<T>();
+        }
+
+        // Read-only storage access.
+        template <typename T>
+        const SparseSet<T>& Storage() const
+        {
+            return GetStorage<T>();
+        }
+    };
 }
