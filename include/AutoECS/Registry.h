@@ -35,7 +35,6 @@ namespace ECS
         // Owns entity IDs and tracks whether entities are alive.
         EntityManager entityManager_;
 
-    private:
         /*
             Returns storage for component type T.
 
@@ -156,6 +155,7 @@ namespace ECS
         T& Get(Entity id)
         {
             assert(entityManager_.IsAlive(id) && "Cannot get component from dead or invalid entity");
+            static_assert(!std::is_empty_v<T>, "Registry::T& Get(Entity id) cannot be used with tag components");
 
             SparseSet<T>& storage = GetStorage<T>();
             return storage.get(id);
@@ -166,6 +166,7 @@ namespace ECS
         const T& Get(Entity id) const
         {
             assert(entityManager_.IsAlive(id) && "Cannot get component from dead or invalid entity");
+            static_assert(!std::is_empty_v<T>, "Registry::const T& Get(Entity id) cannot be used with tag components");
 
             const SparseSet<T>& storage = GetStorage<T>();
             return storage.get(id);

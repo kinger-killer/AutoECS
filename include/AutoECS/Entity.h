@@ -3,5 +3,5 @@
 
 namespace ECS
 {
-	using Entity = uint32_t;   //declaring the Entity's using   
+	using Entity = uint32_t;   
 }

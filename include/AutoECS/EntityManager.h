@@ -34,7 +34,7 @@ namespace ECS
 		void Destroy(Entity id)
 		{
 			assert(id < next_ && "Entity was never created");
-			assert(IsAlive(id) && "The entity had beed deleted already");
+			assert(IsAlive(id) && "Entity has already been destroyed");
 			alive_[id] = false;
 			freeList_.push_back(id);
 		}
