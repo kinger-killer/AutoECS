@@ -34,7 +34,7 @@ include(FetchContent)
 FetchContent_Declare(
     AutoECS
     GIT_REPOSITORY https://gitlab.com/cpp_gamedev_toolkit/AutoECS.git
-    GIT_TAG main
+    GIT_TAG v0.1.0
 )
 
 FetchContent_MakeAvailable(AutoECS)
@@ -68,7 +68,7 @@ include(FetchContent)
 FetchContent_Declare(
     AutoECS
     GIT_REPOSITORY https://gitlab.com/cpp_gamedev_toolkit/AutoECS.git
-    GIT_TAG main
+    GIT_TAG v0.1.0
 )
 
 FetchContent_MakeAvailable(AutoECS)
