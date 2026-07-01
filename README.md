@@ -14,6 +14,7 @@ This project is currently in early development.
 * Modern C++ support
 * Entity creation and destruction
 * Sparse Set based component storage
+* Automatic tag component optimization
 * Type-safe component access
 * Fast component lookup
 * Simple `Registry` API
@@ -34,7 +35,7 @@ include(FetchContent)
 FetchContent_Declare(
     AutoECS
     GIT_REPOSITORY https://gitlab.com/cpp_gamedev_toolkit/AutoECS.git
-    GIT_TAG v0.1.0
+    GIT_TAG v0.1.1
 )
 
 FetchContent_MakeAvailable(AutoECS)
@@ -51,7 +52,7 @@ target_link_libraries(MyGame PRIVATE
     AutoECS
 )
 ```
-#### Completed CMake Example
+### Completed CMake Example
 
 Example `CMakeLists.txt` for a small game project:
 
@@ -68,7 +69,7 @@ include(FetchContent)
 FetchContent_Declare(
     AutoECS
     GIT_REPOSITORY https://gitlab.com/cpp_gamedev_toolkit/AutoECS.git
-    GIT_TAG v0.1.0
+    GIT_TAG v0.1.1
 )
 
 FetchContent_MakeAvailable(AutoECS)
@@ -100,6 +101,7 @@ struct Velocity
     float x;
     float y;
 };
+
 
 int main()
 {
@@ -154,6 +156,24 @@ Components are attached to entities:
 
 ```cpp
 registry.Add<Health>(entity, 100);
+```
+
+---
+### Tag Component
+
+A tag component is an empty component used only to mark an entity.
+
+In AutoECS, **any empty component type is automatically treated as a tag component**. Tag components do not allocate storage for component data.
+
+```cpp
+struct PlayerTag {};
+
+registry.Add<PlayerTag>(entity);
+
+if (registry.Has<PlayerTag>(entity))
+{
+    // entity is marked as a player
+}
 ```
 
 ---
@@ -232,9 +252,9 @@ This allows fast component access and removal.
 * [x] Registry
 * [x] Header-only CMake target
 * [x] FetchContent support
+* [x] Tag components
 
 ### planned 
-* [ ] Tag components
 * [ ] Component views
 * [ ] Multi-component iteration
 * [ ] Systems
