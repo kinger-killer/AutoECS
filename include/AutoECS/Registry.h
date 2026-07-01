@@ -5,9 +5,11 @@
 #include <typeindex>
 #include <unordered_map>
 #include <utility>
+#include <vector>
+#include <type_traits>
 
-#include "EntityManager.h"
-#include "ComponentStorage.h"
+#include "detail/EntityManager.h"
+#include "detail/ComponentStorage.h"
 
 namespace ECS
 {
@@ -44,16 +46,11 @@ namespace ECS
         template <typename T>
         SparseSet<T>& GetStorage()
         {
-            const std::type_index type = std::type_index(typeid(T));
-
+            const auto type = std::type_index(typeid(T));
             auto it = storages_.find(type);
 
-            if (it == storages_.end())
-            {
-                it = storages_
-                    .emplace(type, std::make_unique<SparseSet<T>>())
-                    .first;
-            }
+            if (it == storages_.end()) it = storages_.emplace(type, std::make_unique<SparseSet<T>>()).first;
+            
 
             return static_cast<SparseSet<T>&>(*it->second);
         }
@@ -66,20 +63,39 @@ namespace ECS
             If storage is missing, that means component T was never added.
         */
         template <typename T>
-        const SparseSet<T>& GetStorage() const
+        const SparseSet<T>& GetStorage() const 
         {
-            const std::type_index type = std::type_index(typeid(T));
-
+            const auto type = std::type_index(typeid(T));
             auto it = storages_.find(type);
 
-            assert(it != storages_.end() && "Component storage does not exist");
+            assert(it != storages_.end() && "Component Storage does not exist");
 
             return static_cast<const SparseSet<T>&>(*it->second);
         }
 
+        template <typename T>
+        const std::vector<Entity>& EntitiesWith() const
+        {
+            static const std::vector<Entity> empty;
+
+            std::type_index type = std::type_index(typeid(T));
+            auto it = storages_.find(type);
+
+            if (it == storages_.end())
+                return empty;
+
+            return static_cast<const SparseSet<T>*>(it->second.get())->dense_entities();
+        }
+
+        template<typename... Components>
+        bool AllHas(Entity entity) const
+        {
+            return (Has<Components>(entity) && ...);
+        }
+
     public:
         // Creates a new entity and returns its ID.
-        Entity Create()
+        inline Entity Create()
         {
             return entityManager_.Create();
         }
@@ -94,7 +110,7 @@ namespace ECS
             Otherwise, when the same ID is reused later, the new entity could
             accidentally inherit old components.
         */
-        void Destroy(Entity id)
+        inline void Destroy(Entity id)
         {
             assert(entityManager_.IsAlive(id) && "Cannot destroy dead or invalid entity");
 
@@ -107,7 +123,7 @@ namespace ECS
         }
 
         // Returns true if the entity currently exists.
-        bool IsAlive(Entity id) const
+        inline bool IsAlive(Entity id) const
         {
             return entityManager_.IsAlive(id);
         }
@@ -190,24 +206,32 @@ namespace ECS
             storage.remove(id);
         }
 
-        /*
-            Returns the whole storage for component type T.
-
-            Useful for systems that need to iterate over all components of one type:
-
-                auto& positions = registry.Storage<Position>();
-        */
-        template <typename T>
-        SparseSet<T>& Storage()
+        template<typename First, typename... Rest>
+        std::vector<Entity> View() const
         {
-            return GetStorage<T>();
-        }
+            std::vector<Entity> result;
 
-        // Read-only storage access.
-        template <typename T>
-        const SparseSet<T>& Storage() const
-        {
-            return GetStorage<T>();
+            const std::vector<Entity>* smallest = &EntitiesWith<First>();
+
+            auto tryPickSmaller = [&]<typename T>()
+            {
+                const auto& entities = EntitiesWith<T>();
+
+                if (entities.size() < smallest->size())
+                    smallest = &entities;
+            };
+
+            (tryPickSmaller.template operator()<Rest>(), ...);
+
+            result.reserve(smallest->size());
+
+            for (Entity entity : *smallest)
+            {
+                if (AllHas<First, Rest...>(entity))
+                    result.push_back(entity);
+            }
+
+            return result;
         }
     };
 }
