@@ -13,6 +13,41 @@
 
 namespace ECS
 {
+    class Registry;
+
+    class ISystem
+    {
+    private: 
+        Registry* registry_ =nullptr;
+    protected:
+        ISystem() = default;
+        Registry& Registry()
+        {
+            assert(registry_ != nullptr &&
+                "System is not attached to a Registry. "
+                "If you override BeginPlay(), call ISystem::BeginPlay(registry) first.");
+            return *registry_;
+        }
+
+        const Registry& Registry() const
+        {
+            assert(registry_ != nullptr &&
+                "System is not attached to a Registry. "
+                "If you override BeginPlay(), call ISystem::BeginPlay(registry) first.");
+            return *registry_;
+        }
+    public:
+        virtual ~ISystem() = default;
+
+        void BeginPlay(Registry& registry) 
+        {
+            registry_ = &registry;
+            OnBeginPlay();
+        };
+        virtual void OnBeginPlay() {}
+        virtual void Tick(float deltaTime) {}
+    };
+
     /*
         Registry is the main ECS access point.
 
@@ -33,6 +68,9 @@ namespace ECS
         //   Position -> SparseSet<Position>
         //   Velocity -> SparseSet<Velocity>
         std::unordered_map<std::type_index, std::unique_ptr<ISparseSet>> storages_;
+        std::vector<std::unique_ptr<ISystem>> systems_;
+
+        bool began_ = false;
 
         // Owns entity IDs and tracks whether entities are alive.
         EntityManager entityManager_;
@@ -95,11 +133,12 @@ namespace ECS
 
     public:
         // Creates a new entity and returns its ID.
-        inline Entity Create()
+         Entity Create()
         {
             return entityManager_.Create();
         }
 
+        
         /*
             Destroys an entity.
 
@@ -110,7 +149,7 @@ namespace ECS
             Otherwise, when the same ID is reused later, the new entity could
             accidentally inherit old components.
         */
-        inline void Destroy(Entity id)
+         void Destroy(Entity id)
         {
             assert(entityManager_.IsAlive(id) && "Cannot destroy dead or invalid entity");
 
@@ -123,10 +162,39 @@ namespace ECS
         }
 
         // Returns true if the entity currently exists.
-        inline bool IsAlive(Entity id) const
+         bool IsAlive(Entity id) const
         {
             return entityManager_.IsAlive(id);
         }
+
+         template<typename TSystem>
+         void AddSystem()
+         {
+             static_assert(std::is_base_of_v<ISystem, TSystem>, "TSystem must inherit from ISystem");
+             assert(!began_ && "Cannot add system after BeginPlay");
+
+             systems_.push_back(std::make_unique<TSystem>());
+         }
+
+         void BeginPlay()
+         {
+             if (began_) return;
+             began_ = true;
+
+             for (auto& system : systems_)
+             {
+                 system->BeginPlay(*this);
+             }
+         }
+         void Tick(float deltaTime)
+         {
+             if (!began_) BeginPlay();
+
+             for (auto& system : systems_)
+             {
+                 system->Tick(deltaTime);
+             }
+         }
 
         /*
             Adds or replaces component T for entity id.
