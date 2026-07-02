@@ -253,10 +253,10 @@ This allows fast component access and removal.
 * [x] Header-only CMake target
 * [x] FetchContent support
 * [x] Tag components
+* [x] Component views
+* [x] Multi-component iteration
 
 ### planned 
-* [ ] Component views
-* [ ] Multi-component iteration
 * [ ] Systems
 * [ ] Query cache
 * [ ] Unit tests
