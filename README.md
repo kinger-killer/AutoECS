@@ -35,7 +35,7 @@ include(FetchContent)
 FetchContent_Declare(
     AutoECS
     GIT_REPOSITORY https://gitlab.com/cpp_gamedev_toolkit/AutoECS.git
-    GIT_TAG v0.1.2
+    GIT_TAG v0.1.3
 )
 
 FetchContent_MakeAvailable(AutoECS)
@@ -69,7 +69,7 @@ include(FetchContent)
 FetchContent_Declare(
     AutoECS
     GIT_REPOSITORY https://gitlab.com/cpp_gamedev_toolkit/AutoECS.git
-    GIT_TAG v0.1.2
+    GIT_TAG v0.1.3
 )
 
 FetchContent_MakeAvailable(AutoECS)
@@ -181,22 +181,80 @@ if (registry.Has<PlayerTag>(entity))
 
 A system is a piece of logic that operates on entities with a specific set of components.
 
+To create a system, inherit from `ECS::ISystem` and override `Tick()`.
+
 For example, a movement system may process all entities that have both `Position` and `Velocity` components:
 
 ```cpp
-// Conceptual example
-
-for (auto entity : registry.View<Position, Velocity>())
+class MovementSystem : public ECS::ISystem
 {
-    auto& position = registry.Get<Position>(entity);
-    auto& velocity = registry.Get<Velocity>(entity);
+public:
+    void Tick(float deltaTime) override
+    {
+        for (ECS::Entity entity : Registry().View<Position, Velocity>())
+        {
+            auto& position = Registry().Get<Position>(entity);
+            auto& velocity = Registry().Get<Velocity>(entity);
 
-    position.x += velocity.x * deltaTime;
-    position.y += velocity.y * deltaTime;
+            position.x += velocity.x * deltaTime;
+            position.y += velocity.y * deltaTime;
+        }
+    }
+};
+```
+Systems can access the Registry through the protected `Registry()` function.
+
+
+#### BeginPlay
+
+Override `BeginPlay()` if your system requires one-time initialization.
+
+Always call the base implementation first.
+
+```cpp
+class SpawnSystem : public ECS::ISystem
+{
+public:
+    void BeginPlay(ECS::Registry& registry) override
+    {
+        ISystem::BeginPlay(registry);
+
+        // initialization...
+    }
+};
+```
+
+#### Registering systems
+
+Systems must be added before the game starts.
+
+```cpp
+registry.AddSystem<MovementSystem>();
+registry.AddSystem<SpawnSystem>();
+```
+
+Calling `AddSystem()` after `BeginPlay()` is not allowed.
+#### Game loop
+
+`BeginPlay()` is called automatically on the first `Tick()` if it has not been called manually.
+
+```cpp
+while (running)
+{
+    registry.Tick(deltaTime);
 }
 ```
 
-Systems are NOT implemented in AutoECS yet, but they are planned as part of the library's future API.
+Alternatively, you can initialize systems explicitly.
+
+```cpp
+registry.BeginPlay();
+
+while (running)
+{
+    registry.Tick(deltaTime);
+}
+```
 
 ---
 ### Registry
@@ -255,9 +313,9 @@ This allows fast component access and removal.
 * [x] Tag components
 * [x] Component views
 * [x] Multi-component iteration
+* [x] Systems
 
 ### planned 
-* [ ] Systems
 * [ ] Query cache
 * [ ] Unit tests
 * [ ] Examples
