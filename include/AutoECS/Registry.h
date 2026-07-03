@@ -21,7 +21,7 @@ namespace ECS
         Registry* registry_ =nullptr;
     protected:
         ISystem() = default;
-        Registry& Registry()
+        Registry& GetRegistry()
         {
             assert(registry_ != nullptr &&
                 "System is not attached to a Registry. "
@@ -29,7 +29,7 @@ namespace ECS
             return *registry_;
         }
 
-        const Registry& Registry() const
+        const Registry& GetRegistry() const
         {
             assert(registry_ != nullptr &&
                 "System is not attached to a Registry. "

@@ -35,7 +35,7 @@ include(FetchContent)
 FetchContent_Declare(
     AutoECS
     GIT_REPOSITORY https://gitlab.com/cpp_gamedev_toolkit/AutoECS.git
-    GIT_TAG v0.1.3
+    GIT_TAG v0.1.4
 )
 
 FetchContent_MakeAvailable(AutoECS)
@@ -69,7 +69,7 @@ include(FetchContent)
 FetchContent_Declare(
     AutoECS
     GIT_REPOSITORY https://gitlab.com/cpp_gamedev_toolkit/AutoECS.git
-    GIT_TAG v0.1.3
+    GIT_TAG v0.1.4
 )
 
 FetchContent_MakeAvailable(AutoECS)
@@ -191,10 +191,10 @@ class MovementSystem : public ECS::ISystem
 public:
     void Tick(float deltaTime) override
     {
-        for (ECS::Entity entity : Registry().View<Position, Velocity>())
+        for (ECS::Entity entity : GetRegistry().View<Position, Velocity>())
         {
-            auto& position = Registry().Get<Position>(entity);
-            auto& velocity = Registry().Get<Velocity>(entity);
+            auto& position = GetRegistry().Get<Position>(entity);
+            auto& velocity = GetRegistry().Get<Velocity>(entity);
 
             position.x += velocity.x * deltaTime;
             position.y += velocity.y * deltaTime;
@@ -202,7 +202,7 @@ public:
     }
 };
 ```
-Systems can access the Registry through the protected `Registry()` function.
+Systems can access the Registry through the protected `GetRegistry()` function.
 
 
 #### BeginPlay
