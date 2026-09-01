@@ -340,10 +340,8 @@ It is primarily a personal game-development toolkit and an educational ECS imple
 
 ## Requirements
 
-* C++17 or newer
+* C++20 or newer
 * CMake 3.20 or newer
-
-C++20 is recommended for new projects.
 
 ---
 
